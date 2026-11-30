@@ -290,8 +290,21 @@
       lastScores = { Marie: m, Luisa: l };
     }
 
+    // Hilfsfunktion mit automatischer Wiederholung bei kurzen Netz-Aussetzern
+    async function fetchWithRetry(url, options, retries = 3) {
+      for (let i = 0; i < retries; i++) {
+        try {
+          const res = await fetch(url, options);
+          return res;
+        } catch (err) {
+          if (i === retries - 1) throw err;
+          await new Promise(r => setTimeout(r, 800));
+        }
+      }
+    }
+
     async function fetchScores() {
-      const res = await fetch(`${API_URL}/latest`, {
+      const res = await fetchWithRetry(`${API_URL}/latest`, {
         headers: { "X-Master-Key": API_KEY.trim() },
         cache: "no-store"
       });
@@ -301,7 +314,7 @@
     }
 
     async function saveScores(newData) {
-      const res = await fetch(API_URL, {
+      const res = await fetchWithRetry(API_URL, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -353,17 +366,23 @@
           updateUI(data, false);
         }
 
+        // Alle 8 Sekunden aktualisieren (schont JSONBin & verhindert Blockaden)
         setInterval(async () => {
           try {
             const fresh = await fetchScores();
             updateUI(fresh, true);
           } catch (e) {}
-        }, 3000);
+        }, 8000);
 
       } catch (err) {
         showToast(`⚠️ Verbindungsfehler: ${err.message}`, true);
       }
     }
+
+    init();
+  </script>
+</body>
+</html>
 
     init();
   </script>
