@@ -92,8 +92,9 @@
     .card.celebrate {
       transform: scale(1.04);
     }
-    .card.Marie { border-color: #f472b6; }
-    .card.Luisa { border-color: #38bdf8; }
+    /* Marie = Türkis, Luisa = Rosa */
+    .card.Marie { border-color: #2dd4bf; }
+    .card.Luisa { border-color: #f472b6; }
     .name {
       font-size: 2rem;
       font-weight: 800;
@@ -105,8 +106,8 @@
       margin: 10px 0;
       line-height: 1;
     }
-    .Marie .score { color: #f472b6; }
-    .Luisa .score { color: #38bdf8; }
+    .Marie .score { color: #2dd4bf; }
+    .Luisa .score { color: #f472b6; }
     .sub {
       font-size: 1.2rem;
       color: #94a3b8;
@@ -122,8 +123,8 @@
       height: 100%;
       transition: width 0.5s ease;
     }
-    .Marie .bar-fill { background: linear-gradient(90deg, #ec4899, #f472b6); }
-    .Luisa .bar-fill { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .Marie .bar-fill { background: linear-gradient(90deg, #0d9488, #2dd4bf); }
+    .Luisa .bar-fill { background: linear-gradient(90deg, #ec4899, #f472b6); }
   </style>
 </head>
 <body>
@@ -221,7 +222,7 @@
     resizeCanvas();
 
     function launchConfetti(amount = 120) {
-      const colors = ["#f472b6", "#38bdf8", "#facc15", "#4ade80", "#a78bfa", "#fb7185"];
+      const colors = ["#2dd4bf", "#f472b6", "#facc15", "#4ade80", "#a78bfa", "#fb7185"];
       for (let i = 0; i < amount; i++) {
         particles.push({
           x: Math.random() * canvas.width,
@@ -357,16 +358,3 @@
 
         window.history.replaceState({}, document.title, window.location.pathname);
       } else {
-        updateUI(data, false);
-      }
-
-      setInterval(async () => {
-        const fresh = await fetchScores();
-        updateUI(fresh, true);
-      }, 3000);
-    }
-
-    init();
-  </script>
-</body>
-</html>
