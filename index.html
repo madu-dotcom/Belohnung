@@ -159,11 +159,12 @@
   </div>
 
   <script>
-    // === HIER DEINE DATEN VON JSONBIN.IO EINTRAGEN ===
+    // === HIER DEINE JSONBIN DATEN EINTRAGEN ===
     const BIN_ID = "6b0d266975de94618d3682ce";
     const API_KEY = "$2a$10$ff79dPWxfCXe5JOLW72k0.EZkZ5auD0zlAk6k8BP7apbf5AZ8PksO";
+    const VOICE_MONKEY_URL = "https://api-v3.voicemonkey.io/trigger?token=e3f75-d71aa-77c8f-8a9fb-c3bde-4eb0f-7c-578b0e6a-844a-4075-a6fa-06256ca433fd&device=belohnungstafel-85xu7";
     const MAX_PUNKTE = 30;
-    // ================================================
+    // ===========================================
 
     const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID.trim()}`;
     let lastScores = { Marie: null, Luisa: null };
@@ -201,188 +202,7 @@
       } catch (e) {}
     }
 
-    const canvas = document.getElementById("confetti-canvas");
-    const ctx = canvas.getContext("2d");
-    let particles = [];
-    let animRunning = false;
-
-    function resizeCanvas() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
-    window.addEventListener("resize", resizeCanvas);
-    resizeCanvas();
-
-    function launchConfetti(amount = 120) {
-      const colors = ["#2dd4bf", "#f472b6", "#facc15", "#4ade80", "#a78bfa", "#fb7185"];
-      for (let i = 0; i < amount; i++) {
-        particles.push({
-          x: Math.random() * canvas.width,
-          y: -20 - Math.random() * 150,
-          w: 8 + Math.random() * 8,
-          h: 6 + Math.random() * 10,
-          color: colors[Math.floor(Math.random() * colors.length)],
-          vx: (Math.random() - 0.5) * 6,
-          vy: 3 + Math.random() * 5,
-          rot: Math.random() * 360,
-          rotSpeed: (Math.random() - 0.5) * 12
-        });
-      }
-      if (!animRunning) {
-        animRunning = true;
-        animateConfetti();
-      }
-    }
-
-    function animateConfetti() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      particles.forEach(p => {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.rot += p.rotSpeed;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate((p.rot * Math.PI) / 180);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-        ctx.restore();
-      });
-      particles = particles.filter(p => p.y < canvas.height + 30);
-      if (particles.length > 0) requestAnimationFrame(animateConfetti);
-      else animRunning = false;
-    }
-
-    function celebrate(kidName, newScore) {
-      const isMax = newScore >= MAX_PUNKTE;
-      launchConfetti(isMax ? 260 : 110);
-      playCheer(isMax);
-      const card = document.getElementById(`card-${kidName}`);
-      if (card) {
-        card.classList.add("celebrate");
-        setTimeout(() => card.classList.remove("celebrate"), 700);
-      }
-    }
-
-    function showToast(msg, isError = false) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.className = isError ? "toast error" : "toast";
-      el.style.display = "block";
-      if (!isError) {
-        setTimeout(() => { el.style.display = "none"; }, 5000);
-      }
-    }
-
-    function updateUI(data, triggerCelebration = true) {
-      const m = Math.max(0, Math.min(MAX_PUNKTE, Number(data.Marie ?? data.marie) || 0));
-      const l = Math.max(0, Math.min(MAX_PUNKTE, Number(data.Luisa ?? data.luisa) || 0));
-
-      document.getElementById("score-Marie").textContent = m;
-      document.getElementById("bar-Marie").style.width = `${(m / MAX_PUNKTE) * 100}%`;
-
-      document.getElementById("score-Luisa").textContent = l;
-      document.getElementById("bar-Luisa").style.width = `${(l / MAX_PUNKTE) * 100}%`;
-
-      if (triggerCelebration && lastScores.Marie !== null) {
-        if (m > lastScores.Marie) celebrate("Marie", m);
-        if (l > lastScores.Luisa) celebrate("Luisa", l);
-      }
-      lastScores = { Marie: m, Luisa: l };
-    }
-
-    // Hilfsfunktion mit automatischer Wiederholung bei kurzen Netz-Aussetzern
-    async function fetchWithRetry(url, options, retries = 3) {
-      for (let i = 0; i < retries; i++) {
-        try {
-          const res = await fetch(url, options);
-          return res;
-        } catch (err) {
-          if (i === retries - 1) throw err;
-          await new Promise(r => setTimeout(r, 800));
-        }
-      }
-    }
-
-    async function fetchScores() {
-      const res = await fetchWithRetry(`${API_URL}/latest`, {
-        headers: { "X-Master-Key": API_KEY.trim() },
-        cache: "no-store"
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || `Fehler beim Lesen (${res.status})`);
-      return json.record;
-    }
-
-    async function saveScores(newData) {
-      const res = await fetchWithRetry(API_URL, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Master-Key": API_KEY.trim()
-        },
-        body: JSON.stringify(newData)
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || `Fehler beim Speichern (${res.status})`);
-    }
-
-    async function init() {
-      const params = new URLSearchParams(window.location.search);
-      const rawKind = (params.get("kind") || "").trim().toLowerCase();
-      const aktion = (params.get("aktion") || "").trim().toLowerCase();
-      const kind = rawKind === "marie" ? "Marie" : rawKind === "luisa" ? "Luisa" : "";
-
-      try {
-        let rawData = await fetchScores();
-        let data = {
-          Marie: Number(rawData.Marie ?? rawData.marie) || 0,
-          Luisa: Number(rawData.Luisa ?? rawData.luisa) || 0
-        };
-
-        if ((kind === "Marie" || kind === "Luisa") && aktion) {
-          let vorher = data[kind];
-          let aktuell = vorher;
-
-          if (aktion === "plus1") aktuell += 1;
-          else if (aktion === "plus3") aktuell += 3;
-          else if (aktion === "minus1") aktuell -= 1;
-          else if (aktion === "reset") aktuell = 0;
-
-          aktuell = Math.max(0, Math.min(MAX_PUNKTE, aktuell));
-          data[kind] = aktuell;
-
-          await saveScores(data);
-          updateUI(data, false);
-
-          if (aktuell > vorher) celebrate(kind, aktuell);
-
-          showToast(aktuell >= MAX_PUNKTE
-            ? `🎉 ${kind} hat alle ${MAX_PUNKTE} Sterne gesammelt!`
-            : `⭐ ${kind}: Neuer Stand ist ${aktuell} Sterne!`
-          );
-
-          window.history.replaceState({}, document.title, window.location.pathname);
-        } else {
-          updateUI(data, false);
-        }
-
-        // Alle 8 Sekunden aktualisieren (schont JSONBin & verhindert Blockaden)
-        setInterval(async () => {
-          try {
-            const fresh = await fetchScores();
-            updateUI(fresh, true);
-          } catch (e) {}
-        }, 8000);
-
-      } catch (err) {
-        showToast(`⚠️ Verbindungsfehler: ${err.message}`, true);
-      }
-    }
-
-    init();
-  </script>
-</body>
-</html>
+    const
 
     init();
   </script>
