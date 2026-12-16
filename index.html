@@ -146,31 +146,26 @@
     <div class="card Marie" id="card-Marie">
       <div class="name">Marie</div>
       <div class="score" id="score-Marie">0</div>
-      <div class="sub">von 30 Sternen</div>
+      <div class="sub">von 15 Sternen</div>
       <div class="bar-bg"><div class="bar-fill" id="bar-Marie" style="width: 0%"></div></div>
     </div>
 
     <div class="card Luisa" id="card-Luisa">
       <div class="name">Luisa</div>
       <div class="score" id="score-Luisa">0</div>
-      <div class="sub">von 30 Sternen</div>
+      <div class="sub">von 15 Sternen</div>
       <div class="bar-bg"><div class="bar-fill" id="bar-Luisa" style="width: 0%"></div></div>
     </div>
   </div>
 
- <div id="debug-bar" style="text-align:center; color:#94a3b8; font-size:0.85rem; margin-bottom:14px;">
-    Status: Skript wird geladen...
-  </div>
-
   <script>
     // === HIER DEINE JSONBIN DATEN EINTRAGEN ===
-    const BIN_ID = "6b0d266975de94618d3682ce";
-    const API_KEY = "$2a$10$ff79dPWxfCXe5JOLW72k0.EZkZ5auD0zlAk6k8BP7apbf5AZ8PksO";
+    const BIN_ID = "DEINE_BIN_ID_HIER";
+    const API_KEY = "DEIN_X_MASTER_KEY_HIER";
     const VOICE_MONKEY_URL = "https://api-v3.voicemonkey.io/trigger?token=e3f75-d71aa-77c8f-8a9fb-c3bde-4eb0f-7c-578b0e6a-844a-4075-a6fa-06256ca433fd&device=belohnungstafel-85xu7";
-    const MAX_PUNKTE = 30;
+    const MAX_PUNKTE = 15;
     // ===========================================
 
-    const debugBar = document.getElementById("debug-bar");
     const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID.trim()}`;
     let lastScores = { Marie: null, Luisa: null };
     let audioCtx = null;
@@ -330,11 +325,18 @@
       if (!res.ok) throw new Error(json.message || `Fehler beim Speichern (${res.status})`);
     }
 
-    function wakeEchoShow() {
+    // Echo Show über Voice Monkey aufwecken
+    async function wakeEchoShow() {
       const url = VOICE_MONKEY_URL.trim();
       if (url && url.startsWith("http")) {
-        fetch(url, { mode: "no-cors" }).catch(() => {});
+        try {
+          await fetch(url, { mode: "no-cors", cache: "no-store" });
+          return true;
+        } catch (e) {
+          return false;
+        }
       }
+      return false;
     }
 
     async function init() {
@@ -342,8 +344,6 @@
       const rawKind = (params.get("kind") || "").trim().toLowerCase();
       const aktion = (params.get("aktion") || "").trim().toLowerCase();
       const kind = rawKind === "marie" ? "Marie" : rawKind === "luisa" ? "Luisa" : "";
-
-      debugBar.textContent = `Aktiv | Befehl: ${kind || "keiner"} / ${aktion || "keiner"}`;
 
       try {
         let rawData = await fetchScores();
@@ -365,18 +365,23 @@
           data[kind] = aktuell;
 
           await saveScores(data);
-          wakeEchoShow();
+          const alexaTriggered = await wakeEchoShow();
           updateUI(data, false);
 
           if (aktuell > vorher) celebrate(kind, aktuell);
 
+          const statusSuffix = alexaTriggered ? " (Echo Show geweckt)" : "";
           showToast(aktuell >= MAX_PUNKTE
-            ? `🎉 ${kind} hat alle ${MAX_PUNKTE} Sterne gesammelt!`
-            : `⭐ ${kind}: Neuer Stand ist ${aktuell} Sterne!`
+            ? `🎉 ${kind} hat alle ${MAX_PUNKTE} Sterne gesammelt!${statusSuffix}`
+            : `⭐ ${kind}: Neuer Stand ist ${aktuell} von ${MAX_PUNKTE} Sternen!${statusSuffix}`
           );
 
           window.history.replaceState({}, document.title, window.location.pathname);
         } else {
+          // Falls jemand die Basis-URL ohne Aktion aufruft (z. B. Info-NFC-Tag), Echo Show trotzdem wecken
+          if (params.get("show") === "1") {
+            await wakeEchoShow();
+          }
           updateUI(data, false);
         }
 
@@ -388,7 +393,6 @@
         }, 8000);
 
       } catch (err) {
-        debugBar.textContent = `Fehler aufgetreten`;
         showToast(`⚠️ Verbindungsfehler: ${err.message}`, true);
       }
     }
